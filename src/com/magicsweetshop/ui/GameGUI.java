@@ -23,10 +23,11 @@ public class GameGUI extends JFrame {
     private JLabel selectedItemLabel;
     private JButton upgradeButton;
     private int selectedIndex = -1;
-    private int firstSelected = -1;
+    private int firstSelectedForMerge = -1;
     private Color selectedColor = new Color(255, 215, 0);
     private Color defaultColor = new Color(255, 248, 220);
     private Color orderMatchColor = new Color(144, 238, 144);
+    private Color mergeSelectedColor = new Color(255, 192, 203);
 
     public GameGUI() {
         engine = new GameEngine();
@@ -236,7 +237,10 @@ public class GameGUI extends JFrame {
                 slotPanel.add(nameLabel, BorderLayout.SOUTH);
                 slotPanel.add(levelLabel, BorderLayout.NORTH);
 
-                if (i == firstSelected || i == selectedIndex) {
+                if (i == firstSelectedForMerge) {
+                    slotPanel.setBackground(mergeSelectedColor);
+                    slotPanel.setBorder(BorderFactory.createLineBorder(new Color(255, 105, 180), 3, true));
+                } else if (i == selectedIndex) {
                     slotPanel.setBackground(selectedColor);
                     slotPanel.setBorder(BorderFactory.createLineBorder(new Color(255, 165, 0), 3, true));
                 }
@@ -376,43 +380,39 @@ public class GameGUI extends JFrame {
     }
 
     private void selectItem(int index) {
-        if (firstSelected == -1) {
-            firstSelected = index;
-            selectedItemLabel.setText("选中1: " + engine.getItem(index).getName() + " - 请再选一个相同物品合成");
-        } else if (firstSelected == index) {
-            firstSelected = -1;
-            selectedIndex = -1;
-            selectedItemLabel.setText("选中: 无");
-        } else if (selectedIndex == -1) {
+        if (firstSelectedForMerge == -1) {
+            firstSelectedForMerge = index;
             selectedIndex = index;
-            tryMerge();
+            selectedItemLabel.setText("选中: " + engine.getItem(index).getName() + " (可提交订单 或 再选一个相同物品合成)");
+        } else if (firstSelectedForMerge == index) {
+            firstSelectedForMerge = -1;
+            selectedIndex = index;
+            selectedItemLabel.setText("选中: " + engine.getItem(index).getName() + " (用于提交订单)");
+        } else {
+            Item item1 = engine.getItem(firstSelectedForMerge);
+            Item item2 = engine.getItem(index);
+            
+            if (engine.canMerge(item1, item2)) {
+                if (engine.mergeItems(firstSelectedForMerge, index)) {
+                    Item result = ItemRegistry.merge(item1, item2);
+                    if (result != null) {
+                        showMessage("✨ 合成成功！\n" + item1.getIcon() + " + " + item2.getIcon() + " = " + result.getIcon() + " " + result.getName(), "合成成功");
+                    }
+                }
+                clearSelection();
+                return;
+            } else {
+                showMessage("💡 两个物品不同，无法合成\n已切换选择为: " + item2.getName(), "提示");
+                firstSelectedForMerge = index;
+                selectedIndex = index;
+                selectedItemLabel.setText("选中: " + engine.getItem(index).getName() + " (可提交订单 或 再选一个相同物品合成)");
+            }
         }
-
         refreshUI();
     }
 
-    private void tryMerge() {
-        if (firstSelected == -1 || selectedIndex == -1) return;
-
-        Item item1 = engine.getItem(firstSelected);
-        Item item2 = engine.getItem(selectedIndex);
-
-        if (engine.canMerge(item1, item2)) {
-            Item result = engine.mergeItems(firstSelected, selectedIndex) ? 
-                ItemRegistry.merge(item1, item2) : null;
-            
-            if (result != null) {
-                showMessage("✨ 合成成功！\n" + item1.getIcon() + " + " + item2.getIcon() + " = " + result.getIcon() + " " + result.getName(), "合成成功");
-            }
-        } else {
-            showMessage("❌ 合成失败！\n两个物品必须相同才能合成", "合成失败");
-        }
-
-        clearSelection();
-    }
-
     private void clearSelection() {
-        firstSelected = -1;
+        firstSelectedForMerge = -1;
         selectedIndex = -1;
         selectedItemLabel.setText("选中: 无");
         refreshUI();
